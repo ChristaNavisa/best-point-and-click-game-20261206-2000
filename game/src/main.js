@@ -1,48 +1,50 @@
-// Boot and loop: one canvas, one state, one frame at a time. Lightning is
-// scheduled from the clock; a frozen screenshot state never advances it.
+// The Last Light of Tanjung Karang — boot and game loop.
+// One file, one job: start the canvas, own the state, run the frames. A
+// ?shot=start|mid|light|ending query stages one screenshot scene instead of a
+// fresh game, so the dossier's pictures are frames of the real game.
+import { VIEW } from './config.js';
+import { createState } from './state.js';
+import { drawGame } from './render.js';
+import { handleClick, handleHover, handleKey, stepWalk } from './input.js';
+import { stageShot } from './shots.js';
 
-import { freshState } from './state.js';
-import { render } from './render.js';
-import { wireInput, updateWalk } from './input.js';
-import { makeAudio } from './audio.js';
-import { applyShot } from './shots.js';
-
-const canvas = document.getElementById('stage');
+const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const state = freshState();
-const audio = makeAudio();
+canvas.width = VIEW.width;
+canvas.height = VIEW.height;
 
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
-if (shot) applyShot(state, shot);
+const state = shot ? stageShot(shot) : createState();
 
-wireInput(canvas, state, audio);
+function toGameCoords(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * (VIEW.width / rect.width),
+    y: (event.clientY - rect.top) * (VIEW.height / rect.height),
+  };
+}
+
+canvas.addEventListener('pointermove', (event) => {
+  const p = toGameCoords(event);
+  handleHover(state, p.x, p.y);
+});
+
+canvas.addEventListener('pointerdown', (event) => {
+  const p = toGameCoords(event);
+  handleClick(state, p.x, p.y);
+});
+
+window.addEventListener('keydown', (event) => {
+  handleKey(state, event.key);
+});
 
 let last = performance.now();
-let chimeAt = -1;
-
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!state.frozen) {
-    state.time += dt;
-    // Lightning every few seconds, with thunder to match.
-    if (state.time >= state.lightningAt) {
-      state.lightning = 1;
-      state.lightningAt = state.time + 4 + Math.random() * 5;
-      audio.thunder();
-    }
-    if (state.lightning > 0) state.lightning = Math.max(0, state.lightning - dt * 1.8);
-    const before = state.lit;
-    updateWalk(state, dt);
-    if (state.lit && !before) audio.chime();
-    if (state.ending && chimeAt < 0) {
-      chimeAt = state.time;
-      audio.chime();
-    }
-  }
-  render(ctx, state);
+  stepWalk(state, dt);
+  drawGame(ctx, state);
   requestAnimationFrame(frame);
 }
-
 requestAnimationFrame(frame);

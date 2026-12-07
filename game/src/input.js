@@ -1,127 +1,135 @@
-// Input: the mouse, the keyboard, and the contextual cursor. A click never
-// waits: Nara starts walking in the same frame, and the action fires the
-// moment she is close enough. A double-click makes her run.
+// The Last Light of Tanjung Karang — input.
+// One file, one job: mouse and keyboard in, intentions out. Clicking a hotspot
+// walks Mira there first and only then answers — walking and using at once, never
+// a teleport. Clicking an inventory item selects it; clicking a hotspot while one
+// is selected uses it there. Keys 1–9 call the hotspots by their chain order.
+import { HOTSPOTS, WALK_SPEED } from './config.js';
+import { inventoryInOrder, say } from './state.js';
+import { actOnHotspot, actUseItem, chooseEnding } from './chain.js';
+import { choiceButtonAt, inventorySlotAt } from './render.js';
+import { playTone } from './audio.js';
 
-import { hotspotAt } from './world.js';
-import { actOnHotspot, advanceDialogue, useItemOn } from './puzzles.js';
-
-const WALK_SPEED = 300;
-const RUN_SPEED = 640;
-const REACH = 130;
-
-function canvasPos(canvas, e) {
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  return {
-    x: (e.clientX - rect.left) * scaleX,
-    y: (e.clientY - rect.top) * scaleY,
-  };
-}
-
-function inventorySlotAt(s, x, y) {
-  if (y < 626 || y > 706) return null;
-  for (let i = 0; i < 5; i++) {
-    const sx = 150 + i * 92;
-    if (x >= sx && x <= sx + 80) return i;
+export function hotspotAt(px, py) {
+  // Smaller boxes first, so the lens wins over the lamp that holds it.
+  const sorted = [...HOTSPOTS].sort((a, b) => a.w * a.h - b.w * b.h);
+  for (const hot of sorted) {
+    if (px >= hot.x && px <= hot.x + hot.w && py >= hot.y && py <= hot.y + hot.h) return hot;
   }
   return null;
 }
 
-export function wireInput(canvas, s, audio) {
-  let lastClickAt = 0;
-  let lastClickHotspot = null;
-
-  canvas.addEventListener('mousemove', (e) => {
-    const p = canvasPos(canvas, e);
-    s.mouse.x = p.x;
-    s.mouse.y = p.y;
-    s.hover = hotspotAt(s, p.x, p.y);
-  });
-
-  canvas.addEventListener('click', (e) => {
-    const p = canvasPos(canvas, e);
-    audio.unlock();
-    if (s.dialogue) {
-      advanceDialogue(s);
-      audio.blip();
-      return;
+// One walk step: Mira moves toward her target at a fixed speed.
+export function stepWalk(state, dt) {
+  const m = state.mira;
+  if (!m.walking) return;
+  const dx = m.targetX - m.x;
+  const step = WALK_SPEED * dt;
+  if (Math.abs(dx) <= step) {
+    m.x = m.targetX;
+    m.walking = false;
+    m.bob = 0;
+    if (state.pending) {
+      const job = state.pending;
+      state.pending = null;
+      job();
     }
-    const slot = inventorySlotAt(s, p.x, p.y);
-    if (slot !== null) {
-      const ids = ['key', 'oil', 'flint', 'wick', 'flare'];
-      const id = ids[slot];
-      const owned = s.inventory.some((it) => it.id === id);
-      if (owned) {
-        s.selected = s.selected === id ? null : id;
-        audio.blip();
-      }
-      return;
-    }
-    const h = hotspotAt(s, p.x, p.y);
-    const now = performance.now();
-    const double = h && lastClickHotspot === h.id && now - lastClickAt < 350;
-    lastClickAt = now;
-    lastClickHotspot = h ? h.id : null;
-    if (h) {
-      s.naraTarget = Math.max(60, Math.min(1220, h.x));
-      s.walking = true;
-      s.running = Boolean(double);
-      s.pendingAction = s.selected ? { kind: 'use', item: s.selected, hotspot: h.id } : { kind: 'act', hotspot: h.id };
-      s.facing = s.naraTarget >= s.naraX ? 1 : -1;
-    } else {
-      s.naraTarget = Math.max(60, Math.min(1220, p.x));
-      s.walking = true;
-      s.running = Boolean(double);
-      s.pendingAction = null;
-      s.facing = s.naraTarget >= s.naraX ? 1 : -1;
-    }
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (s.dialogue && (e.key === ' ' || e.key === 'Enter')) {
-      advanceDialogue(s);
-      return;
-    }
-    const ids = ['key', 'oil', 'flint', 'wick', 'flare'];
-    const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= 5) {
-      const id = ids[n - 1];
-      if (s.inventory.some((it) => it.id === id)) {
-        s.selected = s.selected === id ? null : id;
-      }
-    } else if (e.key === 'Escape') {
-      s.selected = null;
-    } else if (e.key === 'm' || e.key === 'M') {
-      s.muted = !s.muted;
-      audio.setMuted(s.muted);
-    }
-  });
+    return;
+  }
+  m.x += Math.sign(dx) * step;
+  m.facing = Math.sign(dx);
+  m.bob += dt * 10;
 }
 
-// Called every frame: move Nara, and fire the pending action the instant
-// she is close enough — walking and using answer at once, never one after
-// a long wait for the other.
-export function updateWalk(s, dt) {
-  if (!s.walking) return;
-  const speed = s.running ? RUN_SPEED : WALK_SPEED;
-  const dx = s.naraTarget - s.naraX;
-  const step = speed * dt;
-  if (Math.abs(dx) <= step) {
-    s.naraX = s.naraTarget;
-    s.walking = false;
-  } else {
-    s.naraX += Math.sign(dx) * step;
+function walkThen(state, floorX, job) {
+  const m = state.mira;
+  if (Math.abs(m.x - floorX) < 4) {
+    job();
+    return;
   }
-  const target = s.pendingAction;
-  if (target) {
-    // Fire the moment Nara is close enough — walking and using answer at
-    // once, never one after a long wait for the other.
-    if (Math.abs(s.naraX - s.naraTarget) <= REACH || !s.walking) {
-      s.pendingAction = null;
-      if (target.kind === 'use') useItemOn(s, target.item, target.hotspot);
-      else actOnHotspot(s, target.hotspot);
+  m.targetX = floorX;
+  m.walking = true;
+  state.pending = job;
+}
+
+function doHotspot(state, hot) {
+  const job = () => {
+    if (state.selected) {
+      const item = state.selected;
+      state.selected = null;
+      actUseItem(state, item, hot.id);
+      playTone('use');
+    } else {
+      actOnHotspot(state, hot.id);
+      playTone('talk');
     }
+  };
+  walkThen(state, hot.floorX, job);
+}
+
+export function handleClick(state, px, py) {
+  if (state.ending) return;
+  if (state.choice === 'aim') {
+    const ending = choiceButtonAt(state, px, py);
+    if (ending) {
+      chooseEnding(state, ending);
+      playTone('ending');
+    }
+    return;
   }
-  if (!s.walking) s.pendingAction = null;
+  const slot = inventorySlotAt(px, py);
+  if (slot >= 0) {
+    const items = inventoryInOrder(state);
+    const item = items[slot];
+    if (item) {
+      state.selected = state.selected === item ? null : item;
+      playTone('pick');
+    }
+    return;
+  }
+  const hot = hotspotAt(px, py);
+  if (hot) {
+    doHotspot(state, hot);
+    return;
+  }
+  // Empty floor: just walk there.
+  if (py < 600) {
+    walkThen(state, Math.max(40, Math.min(1240, px)), () => {});
+    playTone('step');
+  }
+}
+
+export function handleHover(state, px, py) {
+  const hot = hotspotAt(px, py);
+  state.hover = hot ? hot.id : null;
+}
+
+export function handleKey(state, key) {
+  if (key === 'Escape') {
+    state.selected = null;
+    return;
+  }
+  if (key === 'r' || key === 'R') {
+    if (state.ending) window.location.reload();
+    return;
+  }
+  const n = Number.parseInt(key, 10);
+  if (n >= 1 && n <= 9) {
+    const hot = HOTSPOTS[n - 1];
+    if (hot) doHotspot(state, hot);
+  }
+}
+
+// The same click path the screenshots drive, without a mouse.
+export function clickHotspotById(state, hotspotId, itemId) {
+  const hot = HOTSPOTS.find((h) => h.id === hotspotId);
+  if (!hot) return;
+  if (itemId) state.selected = itemId;
+  doHotspot(state, hot);
+}
+
+// Step the walk until Mira arrives and the queued action has fired.
+export function settleWalk(state) {
+  for (let i = 0; i < 600 && (state.mira.walking || state.pending); i += 1) {
+    stepWalk(state, 1 / 60);
+  }
 }

@@ -1,60 +1,61 @@
-# The Last Light of Tanjung Karang — 11 Hotspots, 5 Items, a 10-Step Lamp Chain, 2 Endings
+# The Last Light of Tanjung Karang
 
-[![make.fun](https://make.fun/badge/best-point-and-click-game-20261206-2000.svg)](https://make.fun/c/best-point-and-click-game-20261206-2000)
-[![rank](https://make.fun/badge/best-point-and-click-game-20261206-2000/ChristaNavisa/best-point-and-click-game-20261206-2000/rank.svg)](https://make.fun/c/best-point-and-click-game-20261206-2000)
-[![reward](https://make.fun/badge/best-point-and-click-game-20261206-2000/ChristaNavisa/best-point-and-click-game-20261206-2000/reward.svg)](https://make.fun/c/best-point-and-click-game-20261206-2000)
+A complete point and click game for the make.fun bounty
+**Make the best point and click game** (`best-point-and-click-game-20261206-2000`).
 
-A point and click game about Nara, keeper of the Tanjung Karang lighthouse,
-on a storm night in Indonesia. A freighter sails blind toward the reef, and
-the great lamp is dark. Light it — then light a second light for the little
-fishing boat that is adrift by the rocks.
+Dusk at the Tanjung Karang lighthouse. The great lamp is dark, and the fishing
+boats are coming home. Mira, the young keeper, must relight it in nine steps —
+with her grandmother Nenek Sari watching, remembering everything she does.
 
 ## How to play
 
-- **Hover a golden hotspot**: the cursor answers back — an eye to look, a
-  hand to use, a speech bubble to talk, stairs to climb — with the hotspot's
-  name and what it wants.
-- **Click a hotspot** and Nara walks there and acts the moment she arrives;
-  **double-click** and she runs. Walking and using answer at once.
+- **Click a hotspot** to walk there and use it. The cursor always says what
+  clicking will answer with.
 - **Click an inventory item, then a hotspot**, to use the item there.
-- Keys **1–5** pick an item, **Esc** deselects, **M** toggles sound.
-- The game runs in a desktop browser from its own files. Serve it with
-  `node serve.ts` and open http://localhost:8080. No network requests: all
-  art is painted on canvas and all sound is synthesised with Web Audio.
+- **Keys 1–9** call the hotspots in chain order. **Esc** puts an item away.
+  **R** restarts after an ending.
+- Nenek always names the next step out loud in the dialogue box, and the lamp
+  chain strip at the top lights up one lamp per finished step.
 
-## What is in the game (everything below really works)
+## The nine-step lamp chain
 
-- **11 hotspots** across **2 rooms**: Storm Window, Storm Shutter, Old Sea
-  Chest, Captain's Logbook, Kiki the Crow, Spiral Stairs (up and down),
-  the Great Brass Lamp, Brass Telescope, Lamp Room Window, Lighthouse Door.
-- **5 inventory items**: Brass Key, Oil Can, Flint Striker, Dry Wick,
-  Signal Flare.
-- **A 10-step lamp chain**: unlock the chest, read the logbook, bolt the
-  storm shutter, climb to the lamp room, spot the little perahu through the
-  telescope, earn the flare from Kiki, fill the oil, fit the dry wick,
-  strike the flint, fire the flare. Wrong order fails with a reason —
-  strike the flint while the shutter is open and the wind snuffs the spark;
-  strike it with a dry burner and nothing catches.
-- **2 endings**: Ending I, The Last Light — the freighter turns away.
-  Ending II, Two Lights — the lamp and the red flare save both ships.
-  Watch the freighter turn from a window to end the night after the lamp
-  is lit; fire the flare first and the night ends with two lights.
-- **2 NPCs who remember**: Kiki the crow, with seven dialogue states that
-  follow your progress — and she follows you upstairs once you climb — and
-  Pak Darma the fisherman, who knocks at the door after the lamp is lit
-  and asks for the flare.
-- A walking keeper with a lantern, rain, lightning and thunder, a sweeping
-  lamp beam, and a storm sea with the freighter and the little perahu.
+1. Ask Nenek Sari — she gives you the Brass Key.
+2. Unlock the drawer — Matches and a Spare Wick inside.
+3. Take the Oil Can and the Clean Cloth from the workbench.
+4. Pour the oil into the lamp's reservoir.
+5. Fit the Spare Wick.
+6. Polish the lens with the Clean Cloth.
+7. Wind the crank — steady, slow.
+8. Light the wick with the Matches.
+9. Pull the shutter rope — and choose where the light goes.
 
-## Files
+Two endings: guide the fishing boats home, or hold the beam on the reef rocks.
 
-- `game/index.html` — the page; `game/src/` — one job per file: `main.js`
-  (boot and loop), `state.js` (state and inventory), `world.js` (rooms and
-  hotspots), `dialog.js` (every spoken line), `puzzles.js` (the 10-step
-  chain), `render.js` (the painter), `input.js` (mouse, keyboard and the
-  answering cursor), `audio.js` (synthesised sound), `shots.js`
-  (screenshot states), `random.js` (seeded numbers).
-- `main.ts` — hands the entry in: copies `game/` and `screenshots/` to
-  `/output` and writes `/output/dossier.json`.
-- `screenshots/` — four real renders of this game's own code: cover,
-  dialogue, puzzle, ending.
+## Run it
+
+Serve `game/` with any static server and open `game/index.html` in desktop
+Chrome. No network requests, no build step — every file the game loads sits
+under `game/`, and its only sounds are synthesized in the browser.
+
+```sh
+python3 -m http.server 8080 --directory game
+```
+
+## Screenshots
+
+`shots.json` lists the four shots in `screenshots/`, each one a frame of the
+real game reached by playing its own rules forward: the cover after the drawer,
+the middle after the polish, the lit lamp, and the Homecoming ending.
+
+## Hand in
+
+`main.ts` (Node 22, standard library only) copies `game/` and `screenshots/`
+to `/output` and writes `/output/dossier.json` with the kit's `buildDossier`:
+
+```sh
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+```
+
+## License
+
+MIT. See `LICENSE`. All art, names, story and sounds are original.
