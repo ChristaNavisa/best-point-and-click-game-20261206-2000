@@ -1,5 +1,9 @@
 # The Last Light of Tanjung Karang
 
+[![make.fun](https://make.fun/badge/best-point-and-click-game-20261206-2000.svg)](https://make.fun/c/best-point-and-click-game-20261206-2000)
+[![rank](https://make.fun/badge/best-point-and-click-game-20261206-2000/ChristaNavisa/best-point-and-click-game-20261206-2000/rank.svg)](https://make.fun/c/best-point-and-click-game-20261206-2000)
+[![reward](https://make.fun/badge/best-point-and-click-game-20261206-2000/ChristaNavisa/best-point-and-click-game-20261206-2000/reward.svg)](https://make.fun/c/best-point-and-click-game-20261206-2000)
+
 A complete point and click game for the make.fun bounty
 **Make the best point and click game** (`best-point-and-click-game-20261206-2000`).
 
